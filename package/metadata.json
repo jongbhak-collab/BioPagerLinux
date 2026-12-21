@@ -1,0 +1,19 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.biopagerlinux.pager",
+    "Name": "BioPagerLinux",
+    "Description": "Virtual desktop switcher with live, scaled-down window contents",
+    "Icon": "org.biopagerlinux.pager",
+    "Category": "Windows and Tasks",
+    "License": "BioLicense 1.0",
+    "Version": "1.1",
+    "Authors": [
+      {
+        "Name": "Jong Bhak"
+      }
+    ],
+    "Website": "https://github.com/jongbhak-collab/BioPagerLinux"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
