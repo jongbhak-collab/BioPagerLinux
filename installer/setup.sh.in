@@ -1,0 +1,71 @@
+#!/bin/sh
+# BioPagerLinux @VERSION@ setup for KDE Plasma 6.
+# Installs for the current user only. No root access, no network access.
+# Remove later with:  sh BioPagerLinux-Setup.sh --uninstall
+set -eu
+ID=org.biopagerlinux.pager
+ICON="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/$ID.svg"
+
+plasma() {
+  for q in qdbus6 qdbus-qt6 qdbus; do
+    command -v "$q" >/dev/null 2>&1 || continue
+    "$q" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+main() {
+  if ! command -v kpackagetool6 >/dev/null 2>&1; then
+    echo "BioPagerLinux needs KDE Plasma 6 (kpackagetool6 was not found)." >&2; exit 1
+  fi
+
+  if [ "${1:-}" = "--uninstall" ]; then
+    plasma 'panels().forEach(function(p){p.widgets("'$ID'").forEach(function(w){w.remove()})})' >/dev/null || true
+    kpackagetool6 -t Plasma/Applet -r "$ID"
+    rm -f "$ICON"
+    echo "BioPagerLinux was removed."
+    exit 0
+  fi
+
+  TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+  payload | base64 -d | tar -xz -C "$TMP"
+
+  if kpackagetool6 -t Plasma/Applet -s "$ID" >/dev/null 2>&1; then
+    kpackagetool6 -t Plasma/Applet -u "$TMP/package" >/dev/null; UPDATED=1
+  else
+    kpackagetool6 -t Plasma/Applet -i "$TMP/package" >/dev/null; UPDATED=0
+  fi
+  mkdir -p "$(dirname "$ICON")"; cp "$TMP/icon.svg" "$ICON"
+
+  # Add it after the task manager, unless a panel already has it.
+  RESULT=$(plasma '
+    var have = false, target = null, at = -1;
+    panels().forEach(function(p) {
+      if (p.widgets("'$ID'").length) have = true;
+      ["org.kde.plasma.icontasks", "org.kde.plasma.taskmanager"].forEach(function(t) {
+        var w = p.widgets(t);
+        if (!target && w.length) { target = p; at = w[0].index + 1; }
+      });
+    });
+    if (have) print("present");
+    else {
+      if (!target && panels().length) target = panels()[0];
+      if (target) { var n = target.addWidget("'$ID'"); if (at >= 0) n.index = at; print("added"); }
+    }') || RESULT=
+
+  if [ "$UPDATED" = 1 ]; then echo "BioPagerLinux @VERSION@ is up to date. Log out and back in to load any changes."
+  else echo "BioPagerLinux @VERSION@ is installed."; fi
+  case "$RESULT" in
+    *added*) echo "It is now in your panel." ;;
+    *present*) echo "It is already in your panel." ;;
+    *) echo "To show it: right-click the panel, choose Add Widgets, and add BioPagerLinux." ;;
+  esac
+  echo "Set the number of desktops in System Settings > Virtual Desktops."
+}
+
+payload() { cat <<'PAYLOAD'
+@PAYLOAD@
+PAYLOAD
+}
+
+main "$@"
